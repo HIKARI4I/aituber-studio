@@ -1,0 +1,15 @@
+fastapi>=0.116.1
+uvicorn[standard]>=0.29
+httpx>=0.27
+pyyaml>=6.0
+websockets>=12.0
+anthropic>=0.40
+openai>=1.40
+# YouTube のストリーム受信（gRPC）用。入っていなければ自動でポーリングに切り替わる
+grpcio>=1.60
+grpcio-tools>=1.60
+# OBS なしで配信・録画するとき（ffmpeg 本体）
+imageio-ffmpeg>=0.5
+# ゲーム実況（ゲームの画面を撮って AI に見せる）
+mss>=9.0
+Pillow>=10.0

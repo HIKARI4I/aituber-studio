@@ -1,0 +1,248 @@
+# =====================================================================
+#  AITuber 設定ファイル
+#  このファイルを config.yaml という名前でコピーして編集してください。
+#  （start.bat を初めて実行すると自動でコピーされます）
+# =====================================================================
+
+server:
+  host: 127.0.0.1       # このPC専用。変更不可
+  port: 8876
+
+# ---------------------------------------------------------------------
+# キャラクター
+# ---------------------------------------------------------------------
+character:
+  name: アイ                         # プロンプト内の {name} に入る
+  prompt_file: character/prompt.md   # 性格・口調などを書いたファイル
+# ---------------------------------------------------------------------
+# LLM（返答を考える頭脳）
+# ---------------------------------------------------------------------
+llm:
+  provider: dummy                      # anthropic | openai | ollama | dummy（APIなしの動作確認用）
+  model: claude-haiku-4-5-20251001     # 配信は速さ重視なので軽いモデルがおすすめ
+  api_key: ""                          # 空なら環境変数 ANTHROPIC_API_KEY / OPENAI_API_KEY を使う
+  max_tokens: 400
+  history_turns: 8                     # 何往復ぶん会話を覚えておくか
+
+  # --- OpenAI を使う場合 ---
+  # provider: openai
+  # model: （使うモデル名）
+  # api_key: sk-...
+
+  # --- Ollama（ローカルLLM・APIキー不要）を使う場合 ---
+  # provider: ollama
+  # model: qwen3.5:9b     # 入っていなければ起動時に自動でダウンロード。「qwen3」のようにタグなしでも、入っているものを自動で選ぶ
+  # temperature: 0.8
+  # no_think: auto        # qwen3 の「考える」を止めて返事を速くする（auto: qwen3 のとき自動）
+  # Ollama が起動していなければ自動で起動を試みます
+
+  # --- LM Studio など他の OpenAI 互換サーバー ---
+  # provider: openai
+  # base_url: http://localhost:1234/v1
+  # model: （モデル名）
+
+# ---------------------------------------------------------------------
+# 音声合成: Style-Bert-VITS2
+#   次のどちらかのサーバーにつなぎます（api: auto なら自動で判別）
+#   - 標準の API サーバー（server_fastapi.py / Server.bat）… 既定ポート 5000
+#   - FastTTS（fast_tts.py / FastTTS.bat）……………………… 既定ポート 5050
+#   声のモデル・スタイルは操作パネルの「声」からも切り替えられます
+# ---------------------------------------------------------------------
+tts:
+  engine: silent            # silent（字幕のみ）| auto（tools\irodori\setup_irodori.bat で Irodori-TTS を入れてあれば Irodori）| sbv2 | irodori
+  fast_start: auto        # 返事の最初のひと言を読点で短く切って早く話しはじめる（auto: Irodori のとき）
+  irodori:                # Irodori-TTS（README の「声を Irodori-TTS にする」）
+    url: http://127.0.0.1:5066
+    launch: tools/irodori/start_irodori.bat
+    voice: ""             # 声の名前（tools/irodori/voices のファイル名）。空ならいつもの声
+    style: Neutral
+    params: {}            # steps: 2（もっと速く）/ length: 1.0（大きいほどゆっくり）
+    emotion_emoji: off    # 感情を声にも付ける: start / end。end は文の終わりに「ひゃー」などの声が入りやすい
+  # ---- ここから下は Style-Bert-VITS2 の設定
+  url: http://127.0.0.1:5000
+  api: auto               # auto | sbv2 | fasttts
+  launch: ""              # サーバーが起動していないときに自動で実行するバッチ（例: 'D:\sbv2\FastTTS.bat'）
+  model_name: ""          # model_assets 内のフォルダ名。空なら model_id（FastTTS はサーバーの既定）を使う
+  model_id: 0
+  speaker_id: 0           # 話者名で指定するなら speaker_name: "..."
+  style: Neutral          # 通常時のスタイル
+  max_chars: 100          # SBV2 の config.yml の server.limit と合わせる
+
+  # 感情タグ → スタイル名。書かなくても、モデルにある Happy / NeutralHappy などを自動で探して使います
+  # 自動で選ばれたものはログと操作パネルの「声」に出ます。変えたいときだけ書いてください
+  emotion_styles:
+    # happy: Happy
+    # sad: Sad
+    # angry: Angry
+    # surprised: Surprise
+    # relaxed: Neutral
+
+  # 合成に渡す追加パラメータ（必要なものだけ）
+  params:
+    # length: 1.0         # 話速（大きいほどゆっくり）
+    # style_weight: 1.0   # スタイルの強さ
+    # sdp_ratio: 0.2
+    # noise: 0.6
+    # noisew: 0.8
+
+# ---------------------------------------------------------------------
+# コメント取得
+# ---------------------------------------------------------------------
+chat:
+  # 接続手順は docs/streaming.md または操作パネル上部の「配信サイト・API 設定ガイド」を参照
+  youtube:
+    enabled: false
+    api_key: ""                  # YouTube Data API v3 の APIキー（空なら環境変数 YOUTUBE_API_KEY）
+    video: ""                    # 配信の URL か動画ID（例: https://www.youtube.com/live/xxxxxxxxxxx）
+    mode: stream                 # stream（推奨）| poll
+    poll_interval: 6             # poll のときの最短間隔（秒）
+
+  twitch:
+    enabled: false
+    channel: ""                  # チャンネル名（ログイン不要・読み取り専用）
+  x:
+    enabled: false               # X ライブ: ブラウザ拡張機能（extensions/x-chat-bridge）から受け取る。
+                                 # 有効にする場合は下に拡張機能IDも指定
+    extension_id: ""
+
+# ---------------------------------------------------------------------
+# 進行（どのコメントに答えるか、雑談など）
+# ---------------------------------------------------------------------
+director:
+  comments_per_turn: 1           # 1回の返答でまとめて拾うコメント数
+  pick: newest                   # newest（最新優先）| oldest（来た順）
+  max_queue: 30                  # 待ちコメントの上限（超えたら古いものから捨てる）
+  max_comment_age: 90            # これより古いコメントには答えない（秒。スパチャは除く）
+  max_comment_chars: 150
+  ignore_prefixes: ["#", "＃"]   # これで始まるコメントは読まない
+  ignore_users: []               # 無視するユーザー名（Nightbot など）
+  superchat_first: true          # スパチャ・ビッツを優先
+  idle_talk: false                # コメントが無いとき自分から話す
+  idle_after: 20                 # コメントに答えたあと、何秒コメントが無ければ雑談を始めるか
+  idle_interval: 8               # 雑談が続くときの、話と話のあいだ（秒）。操作パネルでも変えられます
+  idle_chain: 1                  # 同じ話題を何回まで深掘りするか（0〜。毎回ランダムに決まる）
+  idle_topics_file: character/topics.txt   # 雑談の話題リスト（1行に1つ。自由に編集OK）
+  themes_file: character/themes.txt   # 雑談のテーマ（[テーマ名] の下に話題）。操作パネルの「雑談のテーマ」で選ぶ
+  theme: ""                      # 起動したときのテーマ（空でテーマなし。操作パネルで選んだテーマは data/talk.json に残る）
+  theme_ratio: 0.75              # テーマがあるとき、雑談の話題をテーマから選ぶ割合（残りはいつもの話題）
+  idle_topics: []                # ここに書いた話題も追加されます
+  avoid_repeat: true             # 最近言ったのとほぼ同じセリフは読み上げない
+  turn_gap: 0.8                  # 返答と返答の間の間（秒）
+
+# ---------------------------------------------------------------------
+# NGワード（コメントに含まれたら無視、キャラの発言に含まれたら読み上げない）
+# ---------------------------------------------------------------------
+filter:
+  ng_words_file: filters/ng_words.txt
+  ng_words: []
+
+# ---------------------------------------------------------------------
+# ゲーム実況: ゲームの画面をときどき撮って AI に見せ、キャラが画面を見て実況する（README「ゲーム実況」）
+#   ゲーム名・画面の取り方・間隔は、操作パネルの「ゲーム実況」で変えられます
+# ---------------------------------------------------------------------
+game:
+  source: screen         # screen（モニター）| window（ウィンドウ）| obs（OBS のソース）
+  monitor: 1             # screen のとき: 何番目のモニターか
+  interval: 20           # 何秒ごとに画面を見て話すか
+  role: watch            # watch（となりで見て実況）| play（キャラが遊んでいるていで）
+  player: プレイヤー      # あなたの呼び方
+  obs:                   # obs のとき（OBS の「ツール → WebSocket サーバー設定」で有効に）
+    url: ws://127.0.0.1:4455
+    password: ""         # WebSocket のパスワード（人に見せない）
+    source: ""           # ソース名（空なら配信に出ているシーン）
+
+# ---------------------------------------------------------------------
+# ハンドトラッキング: Webcam Motion Capture などから VMC プロトコルで手・腕の動きを受け取る（README「ハンドトラッキング」）
+#   送り側の「外部アプリに送信」で、データ形式 VMC・IP 127.0.0.1・ポート 39539 にする
+# ---------------------------------------------------------------------
+vmc:
+  enabled: false
+  port: 39539            # 送り側の送信先ポート
+  apply: hands           # hands（手と腕）| upper（上半身も）| all（全身）
+  mirror: false          # 左右を入れかえる
+
+# ---------------------------------------------------------------------
+# アバター画面（OBS のブラウザソース: 操作パネルの専用URLをコピー）
+# ---------------------------------------------------------------------
+avatar:
+  vrm: models/avatar.vrm         # 一覧の「設定ファイル」で使用。パネルで選択したモデルが優先されます。
+  shot: bust                     # face | bust | upper | knee（ひざ上） | full
+  camera:
+    offset_x: 0.0                # キャラを左右にずらす（+で右へ。画面幅に対する割合）
+    offset_y: 0.0                # キャラを上下にずらす（+で上へ）
+    zoom: 1.0
+    fov: 30
+    # manual:                    # /avatar?debug=1 で決めたカメラ位置を貼り付けると固定できる
+    #   position: [0, 1.4, 1.2]
+    #   target: [0, 1.35, 0]
+  background: transparent        # stage が none のときの背景: transparent | green | "#RRGGBB"
+  subtitles: true                # 字幕を出す
+  show_comment: true             # 答えているコメントを画面に出す
+  emotion_strength: 0.8          # 表情の強さ（0〜1）
+  emotion_hold: 2.5              # 話し終えてから表情を戻すまで（秒）
+  lipsync_gain: 1.0              # 口の開き具合（小さい/大きいときに調整）
+  volume: 1.0
+  look_at_camera: true           # 目線をカメラに向ける
+  motion: 1.0                    # 待機モーションの大きさ（0で静止）
+  idle_motion: natural           # 立っているときの動き: natural（重心移動・腕のポーズ・話すときの身ぶり）| simple（上半身だけ）
+  auto_camera:                   # カメラの自動切り替え（操作パネルの「カメラ・画面」でも変えられます）
+    enabled: false
+    interval: 20                 # 何秒ごとに切り替えるか
+    shots: [full, knee, upper, bust]
+  expression_map: {}             # 感情 → VRM の表情名（独自の表情名を使うモデル向け）
+  # expression_map:
+  #   happy: Joy_Custom
+  #   surprised: Surprised
+  faces: auto                    # モデルに追加した表情（smug など）を AI に使わせる。false で使わない（README「表情タグ」）
+  lipsync_over_emotion: true     # 笑顔などの表情中も口パクさせる（モデルの「口をブロック」設定を上書き）
+  smooth_expressions: auto       # auto: 口の形だけなめらかに / true: 感情の表情も / false: モデルの設定のまま
+
+  # -------------------------------------------------------------------
+  # スタジオ（3D の背景セット）。none にすると透過背景になり、OBS 側で背景を自由に重ねられる
+  # -------------------------------------------------------------------
+  stage:
+    preset: neon                 # none | neon（ネオンの夜スタジオ）| pastel（パステルの部屋）| gradient（シンプル）| photo | solid
+    title: ""                    # 看板・モニターに出す文字（空ならキャラ名）
+    image: ""                    # throne の背景の絵を差し替える（web/stages/ に置いたファイル名。画像は別途用意）
+    accent: ""                   # メインカラー。例: "#ff3ea5"（# を使うときは必ず "" で囲む）
+    accent2: ""                  # サブカラー
+    reactive: true               # 声に合わせてライトやイコライザーが反応する
+    particles: true              # 浮遊する光の粒
+    desk: false                  # ニュース番組風のカウンター（upper / full の構図向け）
+    sit: true                    # throne のとき、絵の玉座に座る（脚を組んで、手はひじ掛け）。false で、立体になった玉座の間に立つ
+    camera_motion: 1.0           # カメラのゆっくりした揺れ（0で固定）
+
+# ---------------------------------------------------------------------
+# OBS なしで配信・録画（操作パネルの「配信」）
+# ---------------------------------------------------------------------
+stream:
+  url: ""                        # 配信サーバーの URL（X の「サーバー URL」。rtmp:// か rtmps://）
+  key: ""                        # 空なら環境変数 AITUBER_STREAM_KEY。ストリームキー（人に見せない）
+  width: 1920
+  height: 1080
+  fps: 30
+  bitrate: 6000                  # 映像の画質（kbps）
+  audio_bitrate: 128              # 音の画質（kbps）。X は 128 まで
+  keyframe_sec: 3                # キーフレームの間隔（秒）。X のおすすめは 3 秒
+  encoder: auto                  # auto | nvenc | qsv | amf | x264
+  record: true                   # 配信と同時に録画する（recordings フォルダ）
+  record_dir: recordings
+  ffmpeg: ""                     # 空なら自動（PATH → 同梱の imageio-ffmpeg）
+  browser: ""                    # 配信画面を開くブラウザ（空なら Chrome / Edge を自動で探す）
+
+# 待機・休憩・おわりの画面（操作パネルの「シーン」）
+scenes:
+  stream_title: ""               # まもなく開始の画面に出す今日の配信タイトル
+  starting: { label: "STARTING SOON", title: "まもなく配信開始", message: "ゆっくり待っててね", hide_avatar: true, bgm: true }
+  break: { label: "BREAK TIME", title: "休憩中", message: "すぐ戻ります", hide_avatar: true, bgm: true }
+  ending: { label: "THANK YOU FOR WATCHING", title: "ご視聴ありがとうございました", message: "またね！", hide_avatar: false, bgm: true, farewell: true }
+  live: { greet: true }          # まもなく開始 → 本編 のとき、あいさつしてから始める
+
+# BGM（bgm フォルダの mp3 / wav / ogg / m4a）
+bgm:
+  dir: bgm
+  volume: 0.5                    # 待機・休憩・おわりの画面での音量
+  live_volume: 0.12              # 本編の音量（0 で本編は流さない）
+  duck: 0.4                      # しゃべっている間は本編の音量をこの倍率に
+  shuffle: true
+

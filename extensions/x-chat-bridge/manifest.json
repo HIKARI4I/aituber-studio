@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "AITuber X コメント連携",
+  "version": "1.3.1",
+  "description": "X（旧Twitter）のライブ配信のコメントを、PC で動いている AITuber に送ります。",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://x.com/*", "https://*.x.com/*", "https://twitter.com/*", "https://*.twitter.com/*", "https://*.pscp.tv/*", "https://*.periscope.tv/*"],
+      "js": ["hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true
+    },
+    {
+      "matches": ["https://x.com/*", "https://*.x.com/*", "https://twitter.com/*", "https://*.twitter.com/*", "https://*.pscp.tv/*", "https://*.periscope.tv/*"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true
+    }
+  ],
+  "action": { "default_popup": "popup.html", "default_title": "AITuber X コメント連携" }
+}

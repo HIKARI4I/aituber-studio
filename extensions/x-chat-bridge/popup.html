@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>AITuber X コメント連携</title>
+<style>
+  :root { --bg: #12141c; --panel: #1b1e29; --line: #2c3142; --fg: #e8e9ef; --muted: #9aa0b4; --accent: #ff3ea5; --ok: #3ddc97; --err: #ff6b6b; --warn: #ffb347; }
+  body { margin: 0; width: 340px; background: var(--bg); color: var(--fg); font: 13px/1.5 "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; }
+  header { padding: 12px 14px 8px; font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  header .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  header .dot.ok { background: var(--ok); } header .dot.bad { background: var(--err); }
+  section { margin: 0 10px 10px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  h2 { margin: 0 0 6px; font-size: 12px; color: var(--muted); font-weight: 700; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .row + .row { margin-top: 6px; }
+  input[type=text] { flex: 1; min-width: 0; background: #11131a; color: var(--fg); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; font: inherit; }
+  button { background: #232837; color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  button:hover { border-color: #3a4153; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #1a0d14; font-weight: 700; }
+  .big { width: 100%; padding: 8px; }
+  .stat { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+  .stat b { font-weight: 700; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .err { color: var(--err); font-size: 12px; margin-top: 6px; word-break: break-all; }
+  .ok { color: var(--ok); }
+  label.sw { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+  <header><span class="dot" id="dot"></span>AITuber X コメント連携</header>
+
+  <section>
+    <h2>AITuber とのつながり</h2>
+    <div class="row"><input type="text" id="server" spellcheck="false"><button id="save">保存</button></div>
+    <div class="row"><span id="conn" class="muted">確認中…</span></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="enabled"> コメントを AITuber に送る</label></div>
+  </section>
+
+  <section>
+    <h2>このタブ</h2>
+    <div class="stat">
+      <span>自動で拾った</span><b id="s-ws">-</b>
+      <span>指定した欄から</span><b id="s-dom">-</b>
+      <span>AITuber が受け取った</span><b id="s-sent">-</b>
+    </div>
+    <div id="page-hint" class="muted" style="margin-top:6px"></div>
+  </section>
+
+  <section>
+    <h2>自動で拾えないとき</h2>
+    <div class="muted" style="margin-bottom:6px">配信ページでコメントが流れている欄をクリックして教えてください。次からはその欄に増えたコメントを送ります。</div>
+    <div class="row"><button id="pick" class="primary big">コメント欄をクリックで指定する</button></div>
+    <div class="row"><button id="unpick">指定を解除</button><span id="picked" class="muted"></span></div>
+  </section>
+
+  <section>
+    <div class="row"><button id="test">テスト送信（AITuber がしゃべれば成功）</button></div>
+    <div class="row"><button id="diag">診断情報をコピー</button><span id="diag-msg" class="muted"></span></div>
+    <div id="err" class="err"></div>
+  </section>
+
+  <script src="popup.js"></script>
+</body>
+</html>

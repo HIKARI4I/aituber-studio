@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AITuber Avatar</title>
+<style>
+  :root {
+    --sub-bg: rgba(18, 18, 28, 0.78);
+    --sub-fg: #ffffff;
+    --accent: #ff6fa8;
+    --card-bg: rgba(255, 255, 255, 0.92);
+    --card-fg: #2a2433;
+    --accent2: #29e0ff;
+    --accent-a: rgba(255, 111, 168, .45);
+    --accent2-a: rgba(41, 224, 255, .45);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  body { font-family: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif; }
+  canvas { display: block; }
+
+  /* 字幕 */
+  #subtitle {
+    position: fixed; left: 50%; bottom: 5vh; transform: translate(-50%, 12px);
+    max-width: min(86vw, 1400px); padding: 0.55em 1.1em;
+    font-size: clamp(18px, 3.4vh, 46px); line-height: 1.45; font-weight: 700;
+    color: var(--sub-fg); background: var(--sub-bg); border-radius: 0.6em;
+    text-align: center; opacity: 0; transition: opacity .25s, transform .25s;
+    text-shadow: 0 2px 6px rgba(0,0,0,.35); pointer-events: none; word-break: break-word;
+  }
+  #subtitle.show { opacity: 1; transform: translate(-50%, 0); }
+  #subtitle .dots span { display: inline-block; animation: hop 1s infinite; }
+  #subtitle .dots span:nth-child(2) { animation-delay: .15s; }
+  #subtitle .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes hop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-0.25em); } }
+
+  /* 読んでいるコメント */
+  #comment {
+    position: fixed; left: 3vw; top: 4vh; max-width: min(42vw, 720px);
+    padding: 0.6em 0.9em 0.7em; border-radius: 0.7em;
+    background: var(--card-bg); color: var(--card-fg);
+    font-size: clamp(14px, 2.3vh, 30px); line-height: 1.4;
+    box-shadow: 0 6px 24px rgba(0,0,0,.18); border-left: 0.35em solid var(--accent);
+    opacity: 0; transform: translateY(-10px); transition: opacity .3s, transform .3s; pointer-events: none;
+  }
+  #comment.show { opacity: 1; transform: translateY(0); }
+  #comment .who { font-size: .78em; font-weight: 700; color: var(--accent); margin-bottom: .15em; }
+  #comment .amount { margin-left: .5em; padding: .05em .45em; border-radius: .4em; background: #ffb300; color: #3a2a00; }
+  #comment .tag { margin-left: .5em; padding: .05em .45em; border-radius: .4em; background: rgba(255,255,255,.18); color: inherit; font-size: .8em; opacity: .8; }
+  #comment .text { font-weight: 600; white-space: pre-wrap; word-break: break-word; }
+  #comment .item + .item { margin-top: .45em; }
+
+  /* お知らせ（VRM未設定・音声ブロックなど） */
+  #notice {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(10, 10, 16, .55); color: #fff; font-size: 18px; text-align: center; line-height: 1.7;
+    cursor: pointer; padding: 24px; box-sizing: border-box;
+  }
+  #notice.show { display: flex; }
+  #notice .box { background: rgba(30, 30, 44, .92); padding: 22px 28px; border-radius: 14px; max-width: 640px; }
+  #notice code { background: rgba(255,255,255,.12); padding: 1px 6px; border-radius: 4px; }
+
+  /* 調整モード (?debug=1) */
+  #debug {
+    position: fixed; right: 12px; top: 12px; display: none; width: 320px;
+    background: rgba(20, 20, 30, .88); color: #e8e8f0; font: 12px/1.5 ui-monospace, Consolas, monospace;
+    padding: 10px 12px; border-radius: 10px;
+  }
+  #debug.show { display: block; }
+  #debug pre { white-space: pre-wrap; margin: 6px 0; user-select: all; }
+  #debug button { font: inherit; margin-right: 6px; }
+  /* ---- スタジオのテーマ別スタイル ---- */
+  #stage-title {
+    position: fixed; right: 3vw; top: 4vh; padding: .45em 1.1em; border-radius: .7em; display: none;
+    font-size: clamp(14px, 2.6vh, 34px); font-weight: 800; letter-spacing: .04em; color: #fff;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: none;
+  }
+  #stage-title.show { display: block; }
+
+  body[data-theme="neon"] #subtitle {
+    background: rgba(8, 10, 30, .74); border: 2px solid var(--accent2);
+    box-shadow: 0 0 16px var(--accent2-a), inset 0 0 12px var(--accent2-a);
+  }
+  body[data-theme="neon"] #comment {
+    background: rgba(10, 12, 32, .82); color: #fff; border-left-color: var(--accent);
+    box-shadow: 0 0 20px var(--accent-a);
+  }
+  body[data-theme="neon"] #comment .who { color: var(--accent2); }
+
+  body[data-theme="pastel"] #subtitle {
+    background: #ffffff; color: #5b3a4d; border: 4px solid var(--accent); border-radius: 1.2em;
+    text-shadow: none; box-shadow: 0 6px 0 var(--accent-a), 0 10px 24px rgba(120, 60, 90, .18);
+    font-family: "M PLUS Rounded 1c", "Kosugi Maru", "HG丸ｺﾞｼｯｸM-PRO", "BIZ UDPGothic", "Yu Gothic UI", sans-serif;
+  }
+  body[data-theme="pastel"] #comment {
+    background: #ffffff; color: #5b3a4d; border: 3px solid var(--accent); border-radius: 1em;
+    box-shadow: 0 5px 0 var(--accent-a);
+  }
+  body[data-theme="pastel"] #comment .who { color: var(--accent); }
+
+  body[data-theme="gradient"] #subtitle, body[data-theme="gradient"] #comment {
+    background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.35);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  body[data-theme="gradient"] #comment { border-left: .35em solid var(--accent2); }
+  body[data-theme="gradient"] #comment .who { color: #fff; opacity: .85; }
+  /* 魔王の玉座: 黒赤のパネルに金の縁、明朝体 */
+  body[data-theme="throne"] {
+    --gold: #d9b45a; --gold-a: rgba(217, 180, 90, .55); --ink: #fbeed2;
+    --throne-font: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif CJK JP", "BIZ UDPMincho", "MS PMincho", serif;
+  }
+  body[data-theme="throne"] #subtitle, body[data-theme="throne"] #comment, body[data-theme="throne"] #stage-title {
+    font-family: var(--throne-font); color: var(--ink); border-radius: 3px;
+    background: linear-gradient(180deg, rgba(38, 6, 8, .9), rgba(12, 2, 4, .9));
+    border: 1px solid var(--gold-a); outline: 1px solid rgba(217, 180, 90, .22); outline-offset: 4px;
+    box-shadow: 0 0 26px rgba(255, 70, 20, .22), inset 0 0 22px rgba(140, 0, 10, .45), 0 8px 30px rgba(0, 0, 0, .55);
+    text-shadow: 0 0 10px rgba(255, 110, 40, .35), 0 2px 3px rgba(0, 0, 0, .8);
+  }
+  body[data-theme="throne"] #subtitle { font-weight: 700; letter-spacing: .03em; padding: .6em 1.6em; text-wrap: balance; }
+  /* 左右の金のひし形 */
+  body[data-theme="throne"] #subtitle::before, body[data-theme="throne"] #subtitle::after {
+    content: ""; position: absolute; top: 50%; width: .5em; height: .5em; background: var(--gold);
+    transform: translateY(-50%) rotate(45deg); box-shadow: 0 0 10px var(--accent-a);
+  }
+  body[data-theme="throne"] #subtitle::before { left: -.29em; }
+  body[data-theme="throne"] #subtitle::after { right: -.29em; }
+  body[data-theme="throne"] #comment { border-left: .3em solid var(--accent); padding: .65em 1em .75em; }
+  body[data-theme="throne"] #comment .who { color: var(--gold); letter-spacing: .05em; }
+  body[data-theme="throne"] #comment .who::before { content: "✦ "; color: var(--accent); }
+  body[data-theme="throne"] #comment .amount { background: var(--gold); color: #2a1500; }
+  body[data-theme="throne"] #comment .text { font-weight: 600; }
+  body[data-theme="throne"] #stage-title {
+    display: none; align-items: center; gap: .7em; padding: .4em 1.1em .45em .8em;
+    font-size: clamp(14px, 2.5vh, 32px); font-weight: 700; letter-spacing: .12em; color: var(--gold);
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  body[data-theme="throne"] #stage-title.show { display: flex; }
+  body[data-theme="throne"] #stage-title .live {
+    display: inline-flex; align-items: center; gap: .4em; font: 800 .62em/1 "BIZ UDPGothic", "Yu Gothic UI", sans-serif;
+    letter-spacing: .14em; color: #fff; padding: .35em .6em; border-radius: 2px; background: #b3121b; text-shadow: none;
+  }
+  body[data-theme="throne"] #stage-title .live::before {
+    content: ""; width: .6em; height: .6em; border-radius: 50%; background: #fff; animation: livepulse 1.6s ease-in-out infinite;
+  }
+  @keyframes livepulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  #drop { position: fixed; inset: 0; border: 4px dashed var(--accent); display: none; pointer-events: none; }
+  /* シーンの画面（まもなく開始・休憩中・おわり）。字幕などの上にかぶせる */
+  #scene-canvas, #text-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  body[data-scene]:not([data-scene="live"]) #stage-title { display: none !important; }
+  /* 配信画面（?out=1）: まとめた1枚（#out-canvas）だけを見せる。見えているものがそのまま配信される */
+  body.out { background: #000 !important; }
+  body.out > canvas:not(#out-canvas), body.out #subtitle, body.out #comment, body.out #stage-title { visibility: hidden !important; }
+  #out-badge {
+    position: fixed; left: 8px; top: 8px; z-index: 10; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: calc(100vw - 16px);
+    padding: 5px 10px; border-radius: 8px; background: rgba(10,10,16,.72); color: #e8e9ef;
+    font: 600 12px/1.4 "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif; opacity: .9; transition: opacity .3s;
+  }
+  #out-badge:hover { opacity: 1; }
+  #out-badge .dot { width: 9px; height: 9px; border-radius: 50%; background: #8d93a5; }
+  #out-badge[data-state="live"] .dot { background: #ff3b3b; animation: livepulse 1.4s ease-in-out infinite; }
+  #out-badge[data-state="reconnecting"] .dot, #out-badge[data-state="starting"] .dot { background: #ffb347; animation: livepulse .7s infinite; }
+  #out-badge .mon { border: 0; background: rgba(255,255,255,.1); color: inherit; border-radius: 6px; padding: 1px 6px; cursor: pointer; font-size: 13px; }
+  #out-badge .hint { flex-basis: 100%; font-weight: 400; color: #9aa0b4; font-size: 11px; }
+  #out-badge[data-state="live"] .hint { display: none; }
+  #notice a { color: #8cf; }
+  #drop.show { display: block; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/static/vendor/three/build/three.module.js",
+    "three/addons/": "/static/vendor/three/examples/jsm/",
+    "@pixiv/three-vrm": "/static/vendor/three-vrm/three-vrm.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+  <div id="stage-title"></div>
+  <div id="comment"></div>
+  <div id="subtitle"></div>
+  <div id="notice"><div class="box"></div></div>
+  <div id="debug">
+    <b>調整モード</b>（ドラッグで回転・右ドラッグで移動・ホイールでズーム）
+    <pre id="debug-cam"></pre>
+    <button id="debug-copy">config 用にコピー</button>
+    <button id="debug-reset">自動に戻す</button>
+    <div id="debug-info"></div>
+  </div>
+  <div id="drop"></div>
+  <script type="module" src="/static/avatar.js"></script>
+</body>
+</html>

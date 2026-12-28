@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AITuber Studio</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #171a23; --panel2: #1d212c; --line: #2a2f3d;
+    --fg: #e7e9f0; --muted: #8d93a5; --accent: #ff6fa8;
+    --ok: #3ddc97; --warn: #ffb347; --err: #ff6b6b; --info: #6ea8fe;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body { font: 14px/1.55 "BIZ UDPGothic", "Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+
+  header {
+    position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+    padding: 12px 20px; background: rgba(15,17,23,.92); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line);
+  }
+  header h1 { font-size: 16px; margin: 0 6px 0 0; letter-spacing: .02em; }
+  .state { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: var(--panel2); font-weight: 700; }
+  .state i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .state[data-s="thinking"] i { background: var(--warn); animation: pulse 1s infinite; }
+  .state[data-s="speaking"] i { background: var(--accent); animation: pulse .6s infinite; }
+  .state[data-s="idle"] i { background: var(--ok); }
+  .state[data-s="paused"] i { background: var(--err); }
+  .state[data-s="offline"] i { background: var(--err); }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 13px; }
+  .meta b { color: var(--fg); font-weight: 600; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; }
+  .pill.ok { color: var(--ok); border-color: rgba(61,220,151,.35); }
+  .pill.bad { color: var(--err); border-color: rgba(255,107,107,.35); }
+  #dm-state.live { color: var(--ok); border-color: rgba(61,220,151,.35); }
+  #dm-edit summary { cursor: pointer; margin: 6px 0; }
+  .pill.wait { color: var(--warn); border-color: rgba(255,179,71,.35); }
+
+  main { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 16px; padding: 16px 20px 28px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .card h2 { font-size: 13px; margin: 0 0 10px; color: var(--muted); font-weight: 700; letter-spacing: .04em; display: flex; justify-content: space-between; align-items: center; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row + .row { margin-top: 8px; }
+
+  button {
+    border: 1px solid var(--line); background: var(--panel2); padding: 7px 12px; border-radius: 9px; cursor: pointer;
+    transition: background .15s, border-color .15s, transform .05s;
+  }
+  button:hover { border-color: #3a4153; background: #232837; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #1a0d14; font-weight: 700; }
+  button.primary:hover { background: #ff86b7; }
+  button.danger { color: var(--err); }
+  button.on { border-color: var(--ok); color: var(--ok); }
+  button.small { padding: 3px 9px; font-size: 12px; }
+  input[type=text], textarea, select {
+    width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; outline: none;
+  }
+  input[type=text]:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 64px; }
+  label.hint { color: var(--muted); font-size: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: transparent; }
+  .seg button.sel { background: var(--panel2); color: var(--accent); font-weight: 700; }
+  .emos button { flex: 1 1 30%; }
+  #face-test .grp { margin-top: 8px; }
+  #face-test .grp b { display: block; font-size: 11px; color: #9aa3b8; font-weight: 600; margin-bottom: 3px; }
+  #face-test .btns { display: flex; flex-wrap: wrap; gap: 4px; }
+  #face-test button { padding: 3px 8px; font-size: 12px; }
+
+  .swatch { width: 38px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: none; cursor: pointer; }
+  label.check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  label.check input { accent-color: var(--accent); }
+  .url { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 2px 6px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+  .url:last-child { border-bottom: 0; }
+  .url span { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+  .url code { font-size: 12px; color: var(--info); word-break: break-all; }
+  a.btn { display: inline-block; text-decoration: none; color: var(--fg); border: 1px solid var(--line); background: var(--panel2); padding: 3px 9px; border-radius: 9px; font-size: 12px; }
+  a.btn:hover { border-color: #3a4153; background: #232837; }
+
+  .feeds { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 1250px) { .feeds { grid-template-columns: 1fr; } }
+  .preview { position: relative; width: min(100%, calc(52vh * 16 / 9)); margin: 0 auto 6px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
+  .preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .preview.hidden { display: none; }
+  .feed { max-height: 40vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+  .feed:empty::after { content: attr(data-empty); color: var(--muted); font-size: 13px; padding: 12px 0; }
+  .feed::-webkit-scrollbar { width: 8px; } .feed::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+
+  .cmt { background: var(--panel2); border: 1px solid transparent; border-radius: 10px; padding: 8px 10px; }
+  .cmt .top { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .cmt .who { color: var(--fg); font-weight: 700; }
+  .cmt .txt { margin-top: 2px; word-break: break-word; white-space: pre-wrap; }
+  .cmt .badge { margin-left: auto; }
+  .cmt[data-st="picked"] { border-color: var(--accent); }
+  .cmt[data-st="done"], .cmt[data-st="expired"], .cmt[data-st="dropped"], .cmt[data-st="ignored"] { opacity: .5; }
+  .cmt[data-st="blocked"] { opacity: .6; border-color: rgba(255,107,107,.4); }
+  .plat { font-size: 11px; padding: 0 6px; border-radius: 5px; background: #2a2f3d; }
+  .plat.dummy { background: #2b2b2b; color: #b9b9b9; border: 1px dashed #555; }
+  .plat.youtube { background: #4a1b1b; color: #ff9b9b; } .plat.twitch { background: #2f2148; color: #c7a8ff; } .plat.x { background: #0f1419; color: #e7e9ea; border: 1px solid #3a3f47; }
+  .amount { color: #ffcf66; font-weight: 700; }
+
+  .turn { background: var(--panel2); border-radius: 10px; padding: 9px 11px; }
+  .turn .head { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .turn .head b { color: var(--fg); }
+  .turn .end { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .sen { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
+  .sen .txt { flex: 1; word-break: break-word; }
+  .sen .ms { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .sen.blocked .txt { color: var(--err); text-decoration: line-through; }
+  .sen.repeat .txt { color: var(--muted); text-decoration: line-through; }
+  .emo { font-size: 11px; padding: 0 7px; border-radius: 6px; background: #2a2f3d; white-space: nowrap; }
+  .emo.happy { background: #4a3b12; color: #ffd36b; } .emo.sad { background: #16304d; color: #8ec5ff; }
+  .emo.angry { background: #4d1a1a; color: #ff9a9a; } .emo.relaxed { background: #173d2e; color: #8de0b9; }
+  .emo.surprised { background: #3b2350; color: #d6a8ff; }
+
+  .logs { max-height: 26vh; font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .log { padding: 2px 0; color: var(--muted); word-break: break-word; }
+  .log.warning { color: var(--warn); } .log.error, .log.critical { color: var(--err); }
+  .log time { color: #5d6376; margin-right: 6px; }
+  .subhead { margin: 12px 0 6px; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em; display: flex; gap: 10px; align-items: baseline; }
+  .scenes button { flex: 1 1 22%; }
+  .scenes button.sel { border-color: var(--accent); color: var(--accent); font-weight: 700; background: rgba(255,111,168,.08); }
+  .scenes button.wait { border-color: var(--warn); color: var(--warn); }
+  input.num { width: 70px; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; }
+  input[type=range] { accent-color: var(--accent); }
+  #lv-state.live { color: #fff; background: #d0202a; border-color: #d0202a; }
+  #lv-state.rec { color: #fff; background: #8a4bd6; border-color: #8a4bd6; }
+  #lv-state.wait { color: var(--warn); border-color: rgba(255,179,71,.35); }
+  .hint.err { color: var(--err); }
+  .hint code { font-size: 11px; background: var(--bg); padding: 0 4px; border-radius: 4px; }
+  button.confirm { background: #d0202a; border-color: #d0202a; color: #fff; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .shots button { flex: 1 1 17%; }
+  .shots button.sel, .seg button.sel { border-color: var(--accent); color: var(--accent); font-weight: 700; background: rgba(255,111,168,.08); }
+  .rng { display: flex; align-items: center; gap: 8px; }
+  .rng label { width: 3.6em; flex: 0 0 auto; }
+  .rng input[type=range] { flex: 1; min-width: 80px; }
+  .rng .v { width: 3.2em; text-align: right; color: var(--muted); font-size: 12px; }
+  .txt-item { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+  .txt-item.off { opacity: .55; }
+  .txt-item textarea { min-height: 44px; }
+  .txt-item select { width: auto; flex: 1 1 auto; padding: 5px 8px; }
+  .txt-item input[type=range] { flex: 1; min-width: 70px; }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: var(--panel2); border: 1px solid var(--line); padding: 10px 14px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .bg-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:8px}
+  .bg-grid button {padding:5px;font-size:12px;min-width:0}
+  .bg-grid i,.bg-grid img {width:100%;height:40px;border-radius:5px;display:block;margin-bottom:4px;object-fit:cover}
+  .bg-grid button[aria-pressed=true] {color:#ffadd1;border-color:var(--accent);background:#382433}
+  .bg-tools {margin:12px 0;align-items:center}
+  #bg-drop {flex:1;padding:12px;border:1px dashed #697087}
+  #bg-drop.over {background:#40263b;border-color:var(--accent)}
+  #bg-photos {grid-template-columns:repeat(auto-fill,minmax(112px,1fr));max-height:200px;overflow:auto;margin-bottom:8px}
+  #bg-photos img {height:auto;aspect-ratio:16/9;margin:0}
+  .studio-options summary {cursor:pointer;margin:10px 0;color:#ffb1d2}
+  #bg-current {color:#ffb1d2}
+  #toast {z-index:20}
+  .setup-link {color:#92ddfd;text-decoration:none;font-weight:600;font-size:13px}
+  .setup-link:hover {text-decoration:underline}
+  #model-card.dragging {outline:2px dashed var(--accent)}
+  #model-list {flex:1;min-width:140px;max-width:100%}
+  #model-result {color:#97ded6;font-size:12px;overflow-wrap:anywhere}
+</style>
+<link rel="stylesheet" href="/static/studio.css"></head>
+<body data-view-key="__VIEW_KEY__">
+<aside><div class="brand"><svg width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="12" fill="#a995ff"/><path d="M7 18v2m5-7v10m6-15v20m6-16v12m5-8v4" stroke="#151128" stroke-width="3" stroke-linecap="round"/></svg>AITuber <b>Studio</b></div>
+<nav id="routes"></nav><a class="manual" href="/static/setup.html" target="_blank" rel="noopener">接続ガイド　↗</a></aside>
+<div id="workspace">
+<header>
+  <h1 id="page-name">ホーム</h1>
+  <span class="state" id="state" data-s="offline"><i></i><span id="state-text">未接続</span></span>
+  <div class="meta">
+    <span>キャラ <b id="m-char">-</b></span>
+    <span>テーマ <b id="m-theme">なし</b></span>
+    <span>LLM <b id="m-llm">-</b></span>
+    <span>TTS <b id="m-tts">-</b></span>
+    <span>アバター画面 <b id="m-avatars">0</b></span>
+    <span>待ちコメント <b id="m-queue">0</b></span>
+    <span id="m-sources"></span>
+  </div>
+  <button id="open-tour">セットアップ</button>
+</header>
+<div id="starter" style="display:none;padding:12px 20px;color:#e6ecff;background:#21263a;border-bottom:1px solid #485270;line-height:1.8">
+<strong style="color:#8ee6df">サンプル表示中</strong>　コメントを送って、プレビューの動きと字幕を確認できます。「アバター」で自分のVRMを追加できます。
+<button class="small" id="demo-greet">あいさつを試す</button></div>
+
+<div id="tour" hidden></div><div id="notice" role="status" hidden></div>
+<main>
+  <div class="col">
+    <section class="card">
+      <h2>操作</h2>
+      <div class="row">
+        <button id="btn-skip" class="primary" title="今の発言を止めて次へ (Esc)">⏭ スキップ</button>
+        <button id="btn-pause">⏸ 一時停止</button>
+        <button id="btn-idle">雑談</button>
+      </div>
+      <div class="row" style="align-items:center">
+        <label class="hint">雑談の間隔</label>
+        <select id="idle-interval" style="width:auto">
+          <option value="3">3秒</option>
+          <option value="6">6秒</option>
+          <option value="10">10秒</option>
+          <option value="20">20秒</option>
+          <option value="40">40秒</option>
+        </select>
+        <button id="btn-idle-now">いま雑談させる</button>
+      </div>
+      <div class="subhead">雑談のテーマ <label class="hint" id="th-now">なし</label></div>
+      <div class="row">
+        <select id="th-preset" style="flex:1"><option value="">なし（いろいろな話題）</option><option value="__free">自由に入力…</option></select>
+      </div>
+      <div class="row" id="th-free-row" style="display:none"><input type="text" id="th-free" placeholder="例: ホラーゲーム / 今日の晩ごはん / 秋の夜長の過ごし方"></div>
+      <div class="row" style="align-items:center">
+        <button id="th-apply" class="primary">テーマにする</button>
+        <div class="rng" style="flex:1" title="雑談のうち、テーマの話題にする割合（残りはいつもの話題）"><label class="hint" style="width:auto">テーマ寄り</label><input type="range" id="th-ratio" min="0" max="1" step="0.05"><span class="v" id="th-ratio-v"></span></div>
+      </div>
+      <div class="row"><label class="hint" id="th-topics"></label></div>
+      <div class="row">
+        <button id="btn-clear" class="danger">待ちコメントを消去</button>
+        <button id="btn-reset">会話履歴リセット</button>
+        <button id="btn-reload" title="キャラ設定・NGワードを読み直し、アバター画面を再読み込み">設定を再読込</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>テストコメント <label class="hint">配信なしで動作確認できます</label></h2>
+      <div class="row"><input type="text" id="c-author" placeholder="名前" value="テストさん" style="flex:0 0 38%"></div>
+      <div class="row"><textarea id="c-text" placeholder="コメント（Ctrl+Enter で送信）"></textarea></div>
+      <div class="row"><button id="c-send" class="primary">コメントを送る</button></div>
+    </section>
+
+    <section class="card">
+      <h2>ダミーコメント <span class="pill" id="dm-state">止まっています</span></h2>
+      <div class="row">
+        <button id="dm-toggle" class="primary">▶ 流す</button>
+        <label class="hint" style="display:flex;align-items:center;gap:6px"><input type="number" id="dm-interval" min="3" max="600" step="1" value="10" style="width:5em;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 6px"> 秒おき</label>
+      </div>
+      <details id="dm-edit"><summary class="hint">流すコメントを編集（1行に1つ。「名前: コメント」と書くとその名前で出ます）</summary>
+        <div class="row"><textarea id="dm-lines" rows="8"></textarea></div>
+        <div class="row"><button id="dm-save">保存</button><label class="hint" id="dm-count"></label></div>
+      </details>
+      <div class="row"><label class="hint">用意したコメントを順番にランダムで流します。キャラクターは雑談と交互に答えます（本物のコメントが来たらそちらが先）。配信画面のコメント欄には「ダミー」と小さく出ます</label></div>
+    </section>
+
+    <section class="card">
+      <h2>ゲーム実況 <span class="pill" id="gm-state">OFF</span></h2>
+      <div class="row">
+        <button id="gm-toggle" class="primary">▶ ゲーム実況を始める</button>
+        <button id="gm-look" title="いますぐ画面を見て話す">👀 いま見て話す</button>
+      </div>
+      <div class="row"><input type="text" id="gm-title" placeholder="ゲーム名（例: マリオカート8）"></div>
+      <div class="row" style="align-items:center">
+        <label class="hint">画面</label>
+        <select id="gm-source" style="width:auto" title="ゲームの画面の取り方">
+          <option value="screen">モニター</option><option value="window">ウィンドウ</option><option value="obs">OBS のソース</option>
+        </select>
+        <select id="gm-monitor" style="width:auto"></select>
+        <input type="text" id="gm-window" placeholder="ウィンドウのタイトルの一部" style="flex:1;display:none">
+        <input type="text" id="gm-obs" placeholder="OBS のソース名（空なら配信中のシーン）" style="flex:1;display:none">
+      </div>
+      <div class="row" style="align-items:center">
+        <label class="hint">間隔</label>
+        <select id="gm-interval" style="width:auto">
+          <option value="10">10秒</option><option value="15">15秒</option><option value="20">20秒</option><option value="30">30秒</option><option value="45">45秒</option><option value="60">60秒</option>
+        </select>
+        <select id="gm-role" style="width:auto" title="だれが遊んでいることにするか">
+          <option value="watch">となりで見て実況</option><option value="play">キャラが遊んでいるていで</option>
+        </select>
+        <input type="text" id="gm-player" placeholder="あなたの呼び方" title="プレイヤー（あなた）の呼び方" style="width:8em">
+      </div>
+      <div class="row" style="align-items:center"><button id="gm-test">画面を撮ってみる</button><label class="hint" id="gm-hint" style="flex:1"></label></div>
+      <div class="row"><img id="gm-frame" alt="AI に見せた画面" style="max-width:100%;border-radius:8px;border:1px solid var(--line);display:none"></div>
+    </section>
+
+    <section class="card">
+      <h2>ハンドトラッキング <span class="pill" id="vmc-state">止まっています</span></h2>
+      <div class="row">
+        <button id="vmc-toggle" class="primary">▶ 受け取る</button>
+        <select id="vmc-apply" style="width:auto" title="受け取った動きで動かす場所">
+          <option value="hands">手と腕</option><option value="upper">上半身（頭も）</option><option value="all">全身</option>
+        </select>
+        <label class="hint" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="vmc-mirror"> 左右を入れかえる</label>
+      </div>
+      <div class="row"><label class="hint" id="vmc-hint">Webcam Motion Capture の「外部アプリに送信」で、データ形式 VMC・IP 127.0.0.1・ポート 39539 にして送信開始</label></div>
+    </section>
+
+    <section class="card">
+      <h2>話させる</h2>
+      <div class="row">
+        <div class="seg" id="say-mode">
+          <button data-m="instruct" class="sel">AIに指示</button>
+          <button data-m="say">そのまま読む</button>
+        </div>
+        <select id="say-emo" style="width:auto;flex:1">
+          <option value="">感情: おまかせ</option>
+          <option value="neutral">neutral</option><option value="happy">happy</option><option value="relaxed">relaxed</option>
+          <option value="sad">sad</option><option value="angry">angry</option><option value="surprised">surprised</option>
+        </select>
+      </div>
+      <div class="row"><textarea id="say-text" placeholder="例: そろそろ次のゲームの話題に移って（視聴者には見えません）"></textarea></div>
+      <div class="row"><button id="say-send" class="primary">送る</button><label class="hint" id="say-hint">指示は会話の流れに沿ってAIが話します</label></div>
+    </section>
+
+    <section class="card">
+      <h2>声 <label class="hint" id="v-status">音声合成サーバーを確認中…</label></h2>
+      <div class="row" style="align-items:center"><label class="hint">エンジン</label><select id="v-engine" style="flex:1" title="聞き比べ用。ずっと使うなら config.yaml の tts.engine"></select></div>
+      <div class="row"><select id="v-model" style="flex:1"></select></div>
+      <div class="row">
+        <select id="v-speaker" style="flex:1"></select>
+        <select id="v-style" style="flex:1"></select>
+      </div>
+      <div class="row"><label class="hint" id="v-emo"></label></div>
+      <div class="row">
+        <button id="v-apply" class="primary">適用</button>
+        <button id="v-try">試し読み</button>
+        <button id="v-copy">config 用にコピー</button>
+      </div>
+    </section>
+
+
+
+    <section class="card">
+      <h2>表情テスト</h2>
+      <div class="row emos">
+        <button data-e="neutral">neutral</button><button data-e="happy">happy</button><button data-e="relaxed">relaxed</button>
+        <button data-e="sad">sad</button><button data-e="angry">angry</button><button data-e="surprised">surprised</button>
+      </div>
+      <div id="face-test"></div>
+    </section>
+
+    <section class="card">
+      <h2>OBS ブラウザソース用 URL</h2>
+      <div id="urls"></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card" id="model-card">
+      <h2>アバター <span class="hint">VRM 0.x / 1.0</span></h2>
+      <div class="row" style="flex-wrap:wrap">
+        <input hidden type="file" id="model-file" accept=".vrm">
+        <button class="primary" id="model-add">＋ VRMを追加</button>
+        <select id="model-list" aria-label="保存したアバター"></select>
+        <button id="model-apply" disabled>切り替える</button>
+      </div>
+      <div class="hint">この枠にドロップもできます。追加するとこのPCに保存し、プレビューとOBSを更新します。上限150 MB。内蔵配信・録画中は変更できません。OBSの配信前に切り替えてください。</div>
+      <div role="status" id="model-result"></div>
+    </section>
+    <section class="card preview-card">
+      <h2>プレビュー
+        <span class="row" style="margin:0;gap:12px;align-items:center">
+          <label class="check"><input type="checkbox" id="pv-audio" checked> 音を出す</label>
+          <label class="check"><input type="checkbox" id="pv-show" checked> 表示</label>
+          <a class="btn" href="/avatar" target="_blank" rel="noopener">別タブで開く</a>
+        </span>
+      </h2>
+      <div class="preview" id="pv-box"><iframe id="pv" title="アバターのプレビュー" allow="autoplay"></iframe></div>
+      <label class="hint" id="pv-hint">音が出ないときはプレビューを1回クリックしてください。OBS や「配信画面」で配信するときは「音を出す」を外すと音が二重になりません</label>
+    </section>
+    <section class="card" id="live-card">
+      <h2>配信（OBS なしで配信・録画） <span class="pill" id="lv-state">停止中</span></h2>
+      <div class="row">
+        <button id="lv-window" title="配信される画面をウィンドウで開きます。見えているものがそのまま配信・録画されます">配信画面を開く</button>
+        <button id="lv-start" class="primary">● 配信開始</button>
+        <button id="lv-rec" title="配信せずに、録画だけします">● 録画だけ</button>
+        <button id="lv-stop" class="danger">■ 止める</button>
+      </div>
+      <div class="row"><label class="hint" id="lv-info">…</label></div>
+      <div class="row"><label class="hint err" id="lv-err"></label></div>
+      <div class="subhead">シーン <label class="hint" id="sc-now"></label></div>
+      <div class="row scenes">
+        <button data-scene="starting">まもなく開始</button>
+        <button data-scene="live">本編</button>
+        <button data-scene="break">休憩中</button>
+        <button data-scene="ending">おわり</button>
+      </div>
+      <div class="row" style="align-items:center">
+        <label class="hint">開始まで</label><input type="number" id="sc-min" min="0" max="240" value="5" class="num">
+        <label class="hint">分（0 で時計）</label>
+        <input type="text" id="sc-title" placeholder="今日の配信タイトル（まもなく開始の画面に出す）" style="flex:1;min-width:180px">
+      </div>
+      <div class="row"><input type="text" id="sc-msg" placeholder="画面に出すひとこと（空ならいつもの文。例: 21時から始めるよ）"></div>
+      <div class="row" style="gap:14px">
+        <label class="check"><input type="checkbox" id="sc-greet" checked> 本編に入ったらあいさつ</label>
+        <label class="check"><input type="checkbox" id="sc-farewell" checked> おわりの前にお礼を言う</label>
+      </div>
+      <div class="subhead">BGM <label class="hint" id="bgm-now"></label></div>
+      <div class="row">
+        <select id="bgm-track" style="flex:1"></select>
+        <button id="bgm-play" title="流す">▶</button><button id="bgm-next" title="次の曲">⏭</button><button id="bgm-stop" title="止める">■</button>
+      </div>
+      <div class="row" style="align-items:center">
+        <label class="hint">待機中の音量</label><input type="range" id="bgm-vol" min="0" max="1" step="0.01" style="flex:1;min-width:90px">
+        <label class="hint">配信中の音量</label><input type="range" id="bgm-live" min="0" max="0.5" step="0.01" style="flex:1;min-width:90px">
+      </div>
+      <div class="row" style="gap:14px">
+        <label class="check"><input type="checkbox" id="bgm-duck" checked> 話すときは小さく</label>
+        <label class="check"><input type="checkbox" id="bgm-shuffle" checked> シャッフル</label>
+      </div>
+      <div class="row"><label class="hint" id="lv-help"><a class="setup-link" href="/static/setup.html" target="_blank" rel="noopener noreferrer">YouTube・X・Twitch の設定手順 ↗</a><br>配信先（サーバー URL とストリームキー）は config.yaml の <code>stream:</code> に書きます。BGM は <code>bgm</code> フォルダに mp3 や wav を入れると一覧に出ます。待機・休憩・おわりの画面に切り替えると自動で流れて、本編では小さく流れます</label></div>
+    </section>
+    <section class="card" id="cam-card">
+      <h2>カメラ・画面 <label class="hint" id="cam-now"></label></h2>
+      <div class="row shots" id="cam-shots">
+        <button data-shot="full">全身</button>
+        <button data-shot="knee">ひざ上</button>
+        <button data-shot="upper">上半身</button>
+        <button data-shot="bust">バストアップ</button>
+        <button data-shot="face">顔</button>
+      </div>
+      <div class="row" style="align-items:center;gap:10px">
+        <label class="check"><input type="checkbox" id="cam-auto"> 自動で切り替え</label>
+        <select id="cam-interval" style="width:auto">
+          <option value="10">10秒ごと</option><option value="15">15秒ごと</option><option value="20">20秒ごと</option>
+          <option value="30">30秒ごと</option><option value="45">45秒ごと</option><option value="60">60秒ごと</option>
+        </select>
+        <span class="hint">使うショット:</span>
+        <span id="cam-use" style="display:inline-flex;gap:8px;flex-wrap:wrap"></span>
+      </div>
+      <div class="row" style="align-items:center;gap:12px">
+        <div class="seg" id="cam-pose" style="display:none" title="魔王の玉座のとき"><button data-pose="stand">立つ</button><button data-pose="sit">玉座に座る</button></div>
+        <div class="rng" style="flex:1"><label class="hint">ゆれ</label><input type="range" id="cam-motion" min="0" max="2" step="0.05"><span class="v" id="cam-motion-v"></span></div>
+      </div>
+      <div class="subhead">トリミング <label class="hint">拡大して、見せる範囲を選ぶ（字幕・コメント・文字は切れません）</label></div>
+      <div class="rng"><label class="hint">拡大</label><input type="range" id="crop-zoom" min="1" max="3" step="0.01"><span class="v" id="crop-zoom-v"></span></div>
+      <div class="rng"><label class="hint">左右</label><input type="range" id="crop-x" min="-1" max="1" step="0.01"><span class="v" id="crop-x-v"></span></div>
+      <div class="rng"><label class="hint">上下</label><input type="range" id="crop-y" min="-1" max="1" step="0.01"><span class="v" id="crop-y-v"></span></div>
+      <div class="row"><button class="small" id="crop-reset">トリミングを戻す</button><label class="hint">プレビュー・配信画面・OBS の画面にすぐ反映されます（data/screen.json に保存）</label></div>
+    </section>
+    <section class="card" id="txt-card">
+      <h2>透過文字（テロップ） <button class="small" id="txt-add">＋ 文字を追加</button></h2>
+      <div id="txt-list"></div>
+      <div class="row"><label class="hint">画面の上に、すけた文字を重ねて出します。書いた文字はすぐ配信画面にも出て、再起動しても残ります</label></div>
+    </section>
+    <section class="card" id="background-card">
+      <h2>背景 <span class="hint" id="bg-current" aria-live="polite"></span></h2>
+      <div class="bg-grid" id="bg-grid">
+        <button data-bg="pastel"><i style="background:linear-gradient(130deg,#fec2da,#d6c7ff,#9cddff)"></i>パステル</button>
+        <button data-bg="neon"><i style="background:radial-gradient(ellipse at 50% 100%,#170f39 35%,#fa499e 39%,#411962 45%,#101438 65%,#1197c5)"></i>ネオン</button>
+        <button data-bg="gradient"><i style="background:linear-gradient(120deg,#5643d5,#f06aaf)"></i>グラデ</button>
+        <button data-bg="solid"><i id="bg-swatch"></i>単色</button>
+        <button data-bg="none"><i style="background:repeating-conic-gradient(#43485b 0% 25%,#303545 0% 50%) 0 0/16px 16px"></i>透過</button>
+      </div>
+      <div class="row bg-tools">
+        <button id="bg-drop">＋ 背景画像を選択 <span class="hint">またはここにドロップ</span></button>
+        <input type="file" id="bg-file" accept="image/jpeg,image/png,image/webp" hidden>
+        <label class="check">単色を指定 <input type="color" class="swatch" id="bg-color" value="#ffe5ef"></label>
+      </div>
+      <div id="bg-photos" class="bg-grid"></div>
+      <div class="hint">画像は中央を基準に画面いっぱいに表示します。選んだ背景は次回も使えます。</div>
+    <details class="studio-options">
+      <summary>スタジオの詳細設定</summary>
+      <div class="row">
+        <select id="st-preset" style="flex:1">
+          <option value="photo">登録画像</option><option value="solid">単色</option>
+          <option value="neon">ネオン（夜のスタジオ）</option>
+          <option value="pastel">パステル（かわいい部屋）</option>
+          <option value="gradient">グラデーション（シンプル）</option>
+          <option value="none">なし（透過・OBSで背景を重ねる）</option>
+        </select>
+      </div>
+      <div class="row"><input type="text" id="st-title" placeholder="看板に出す文字（空ならキャラ名）"></div>
+      <div class="row" style="align-items:center">
+        <label class="hint">メイン</label><input type="color" id="st-accent" class="swatch">
+        <label class="hint">サブ</label><input type="color" id="st-accent2" class="swatch">
+        <button class="small" id="st-color-reset">色を既定に</button>
+      </div>
+      <div class="row" style="align-items:center;gap:14px">
+        <label class="check"><input type="checkbox" id="st-desk"> 机</label>
+        <label class="check"><input type="checkbox" id="st-particles"> 光の粒</label>
+        <label class="check"><input type="checkbox" id="st-reactive"> 声に反応</label>
+        <label class="check" style="display:none" title="魔王の玉座のとき、絵の玉座に座る"><input type="checkbox" id="st-sit"> 玉座に座る</label>
+      </div>
+      <div class="row"><button id="st-apply" class="primary">適用</button><button id="st-copy">config 用にコピー</button></div>
+    </details>
+    </section>
+    <div class="feeds">
+      <section class="card">
+        <h2>コメント <button class="small" id="btn-clear-feed">表示を消去</button></h2>
+        <div class="feed" id="comments" data-empty="まだコメントはありません"></div>
+      </section>
+      <section class="card">
+        <h2>発話</h2>
+        <div class="feed" id="turns" data-empty="まだ発話はありません"></div>
+      </section>
+    </div>
+    <section class="card">
+      <h2>ログ</h2>
+      <div class="feed logs" id="logs" data-empty="ログはまだありません"></div>
+    </section>
+  </div>
+</main></div>
+<div class="toast" id="toast"></div>
+<script src="/static/studio.js"></script>
+<script src="/static/control.js"></script>
+</body>
+</html>

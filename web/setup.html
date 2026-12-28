@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AITuber | 配信サイト・API 設定ガイド</title>
+<style>
+*{box-sizing:border-box}body{background:#10121b;color:#e8edf8;margin:0;font:15px/1.9 system-ui,sans-serif}
+main,nav{max-width:860px;margin:auto;padding:0 24px}nav{position:sticky;top:0;background:#10121b;display:flex;gap:6px;overflow:auto;padding-block:12px;border-bottom:1px solid #34394b}
+a{color:#96dcff}nav a{white-space:nowrap;text-decoration:none;background:#202636;border-radius:8px;padding:5px 12px}nav a:hover,nav a.active{background:#81edda;color:#141829}h1{font-size:clamp(22px,4vw,32px);line-height:1.35;margin:38px 0 14px}
+h2{scroll-margin-top:90px;color:#8debd9;border-top:1px solid #313747;padding-top:20px;margin-top:36px}h3{font-size:17px;color:#ff9bc4}p{overflow-wrap:anywhere}
+pre{position:relative;border:1px solid #3d465b;background:#191f2e;padding:16px;border-radius:12px;color:#c2eee5;white-space:pre-wrap;overflow-wrap:anywhere}
+button{position:absolute;right:10px;top:10px;background:#303c55;color:white;border:0;padding:6px 12px;border-radius:6px;cursor:pointer}
+main{padding-bottom:80px}strong{color:#9dc1fd}
+</style><nav><a href="#start">概要</a><a href="#youtube">YouTube</a><a href="#x">X</a><a href="#twitch">Twitch</a><a href="#rtmp">直接配信</a><a href="#security">秘密情報</a></nav><main><h1>配信サイト・API 設定ガイド</h1><p>コメント受信と映像送信は個別に設定できます。両方を使う場合は、それぞれの手順を行います。コメントだけなら配信キーは不要です。</p><h2 id="start">最初に確認すること</h2><p>・コメントを読む場合は YouTube では Google の API キー、X では付属の拡張機能、Twitch では公開チャンネルのログイン名を使います。</p><p>・映像を送る方法は2通りです。OBS から送る場合はパネルの「OBS ブラウザソース用 URL」でコピーし、OBS のブラウザソースに追加します。配信サービスの設定は OBS 側で行い、アプリ側の配信開始ボタンは押しません。</p><p>・直接送る場合は下の「直接配信」を使います。直接配信先は同時に1つです。内蔵の録画機能だけなら配信キーは不要です。</p><p>・初回起動後、start.bat と同じフォルダの config.yaml をテキストエディターで開きます。下の例は既存の同名項目を書き換えるための見本です。chat や stream を二重に作らず、インデントには半角スペースを使います。</p><p>・保存後に起動用ターミナルで Ctrl+C を押して終了し、再起動します。パネルの再読み込みだけでは接続設定は更新されません。コメントへの自動返信を試す前に llm.provider とモデルも確認してください。dummy の返事は定型文です。</p><h2 id="youtube">YouTube</h2><h3>ライブチャットの受信</h3><p><strong>1.</strong>　<a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener noreferrer">Google Cloud の API ライブラリ</a>でプロジェクトを選択または作成し、YouTube Data API v3 を有効にします。</p><p><strong>2.</strong>　<a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">認証情報</a>で「認証情報を作成」から「API キー」を選択します。キーの編集画面で API の制限を YouTube Data API v3 に絞り、保存します。</p><p><strong>3.</strong>　API キーは環境変数 YOUTUBE_API_KEY に設定し、chat.youtube.api_key は空欄にします。Windows ではスタートメニューから「環境変数」を検索し、ユーザー環境変数に追加した後、新しいターミナルから起動します。手元の config.yaml の api_key への直接入力も可能ですが、平文で保存されます。</p><p><strong>4.</strong>　YouTube Studio で対象ライブの視聴用 URL をコピーし、video に入力します。チャンネルの URL や配信管理画面の URL は使えません。11文字の動画IDでも指定できます。</p><pre><button>例をコピー</button><code>chat:
+  youtube:
+    enabled: true
+    api_key: &quot;&quot;
+    video: &quot;https://www.youtube.com/watch?v=XXXXXXXXXXX&quot;
+    mode: stream
+</code></pre><p><strong>5.</strong>　チャットが有効なライブで受信を確認します。新しい配信枠では video を更新します。接続できない場合は公開範囲、ライブ開始状況、キーの制限と API の利用上限を確認してください。通信環境で gRPC が使えない場合は mode を poll にできます。OAuth ログインや書き込みには対応していません。</p><h3>映像を送る</h3><p><a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube Studio</a>で「作成」からライブ配信を選び、エンコーダ配信の設定画面を開きます。ストリーム URL とストリームキーを確認し、下の「直接配信」に進みます。初回はライブ配信の有効化が必要な場合があります。公開範囲と自動開始設定を事前に確認してください。</p><p><a href="https://developers.google.com/youtube/v3/getting-started?hl=ja" target="_blank" rel="noopener noreferrer">Google 公式の API 利用手順</a> ・ <a href="https://support.google.com/youtube/answer/2907883?hl=ja" target="_blank" rel="noopener noreferrer">エンコーダ配信</a></p><h2 id="x">X</h2><h3>コメントの受信</h3><p>この版では X Developer の API キーや Bearer Token は使いません。任意の Chrome 拡張が対象ページ上の通信と表示内容からコメントを読み取ります。公式 API 連携ではないため、サイト側の変更で動かなくなる場合があります。利用規約と拡張機能のアクセス権を確認してから導入してください。</p><p><strong>1.</strong>　Chrome のアドレス欄に chrome://extensions を入力し、デベロッパーモードを有効にします。</p><p><strong>2.</strong>　「パッケージ化されていない拡張機能を読み込む」で extensions/x-chat-bridge フォルダを選びます。表示された32文字の拡張機能IDをコピーします。</p><p><strong>3.</strong>　以下の extension_id を自分のIDで置き換え、保存してアプリを再起動します。</p><pre><button>例をコピー</button><code>chat:
+  x:
+    enabled: true
+    extension_id: &quot;ここに拡張機能IDを貼り付ける&quot;
+</code></pre><p><strong>4.</strong>　拡張機能のポップアップで接続先を http://127.0.0.1:8876 に合わせ、送信をオンにします。ポートを変更した場合は同じ番号にします。自分のライブ配信ページを開き直し、コメント欄を表示して受信件数を確認します。</p><p><strong>5.</strong>　接続できない場合は拡張機能IDの一致を確認します。使い終わったら拡張機能自体をオフにしてください。</p><h3>映像を送る</h3><p><a href="https://studio.x.com/" target="_blank" rel="noopener noreferrer">Media Studio</a> で Producer が利用できる場合は、Sources から新規ソースを作成します。種類に RTMP を選び、名前と地域を設定します。ソース詳細で RTMPS または RTMP の URL とストリームキーを取得し、「直接配信」に設定します。Producer の配信作成画面で同じソースを選び、プレビューと公開設定を確認します。Producer を利用できない場合、開発者用 API キーだけではこの方法で配信できません。</p><p><a href="https://help.x.com/en/using-x/how-to-use-live-producer" target="_blank" rel="noopener noreferrer">X 公式の Producer ガイド</a></p><h2 id="twitch">Twitch</h2><h3>公開チャットの受信</h3><p><strong>1.</strong>　チャンネル URL が https://www.twitch.tv/example の場合、channel に example と入力します。表示名ではなくログイン名を使います。</p><pre><button>例をコピー</button><code>chat:
+  twitch:
+    enabled: true
+    channel: &quot;example&quot;
+</code></pre><p><strong>2.</strong>　アプリを再起動し、実際に新着コメントがパネルに表示されることを確認します。この版は匿名の IRC 読み取りを試みます。Client ID や OAuth トークンの入力欄はありません。認証が求められる環境では利用できません。接続表示だけでは受信成功を判断できません。</p><h3>映像を送る</h3><p><a href="https://dashboard.twitch.tv/" target="_blank" rel="noopener noreferrer">クリエイターダッシュボード</a> の設定から配信設定を開き、プライマリストリームキーを確認します。<a href="https://stream.twitch.tv/ingests/" target="_blank" rel="noopener noreferrer">配信サーバー一覧</a>から送信先を選び、URL の /app までを stream.url に設定します。末尾の /{stream_key} は含めません。キーは別に設定します。映像の送信と同時に公開される可能性があります。</p><p><a href="https://dev.twitch.tv/docs/video-broadcast/" target="_blank" rel="noopener noreferrer">Twitch 公式の配信仕様</a> ・ <a href="https://dev.twitch.tv/docs/chat/irc/" target="_blank" rel="noopener noreferrer">チャット認証仕様</a></p><h2 id="rtmp">直接配信</h2><p><strong>1.</strong>　配信先が発行したサーバー URL を config.yaml の stream.url に入力します。可能なら RTMPS を選びます。アプリが末尾にスラッシュとキーを加えるため、URL にキーを含めないでください。</p><p><strong>2.</strong>　ユーザー環境変数 AITUBER_STREAM_KEY にストリームキーを設定し、stream.key は空欄にします。手元の config.yaml の key に直接入力した値がある場合はそちらが優先されます。配信先を変えるときは URL とキーをセットで変更します。</p><pre><button>例をコピー</button><code>stream:
+  url: &quot;rtmps://配信サービスが発行した送信先&quot;
+  key: &quot;&quot;
+</code></pre><p><strong>3.</strong>　アプリを再起動し、パネルの「配信」で送信先を確認します。最初は「録画」で映像・音声・字幕の同期を確認してください。配信先の推奨値に合わせて解像度、ビットレート、キーフレーム間隔を調整します。</p><p><strong>4.</strong>　公開の準備ができたら「配信開始」を押し、確認表示に従います。配信先の管理画面でも開始状態を確認します。終了時はアプリと配信先の両方で停止を確認してください。</p><p>その他のサービスでも、外部エンコーダ用の RTMP または RTMPS の URL とキーが提供されていれば、直接配信を試せます。個別の対応保証はありません。専用チャット連携は上記3サービスのみです。</p><h2 id="security">秘密情報の扱い</h2><p>API キーはデータ取得用、ストリームキーは映像送信用です。いずれもチャット欄や公開リポジトリに貼らないでください。config.yaml、OBS 用 URL、ログ、data フォルダは共有しません。漏えいした場合は発行元で対象のキーを無効化して再発行してください。</p><p><a href="https://cloud.google.com/docs/authentication/api-keys-best-practices?hl=ja" target="_blank" rel="noopener noreferrer">Google の API キー管理ガイド</a></p></main><script>
+for(const b of document.querySelectorAll('button')) b.onclick=async()=>{
+ try{await navigator.clipboard.writeText(b.nextElementSibling.textContent);b.textContent='コピー済み'}
+ catch{b.textContent='手動で選択してください'}
+ setTimeout(()=>b.textContent='例をコピー',1800);
+};
+function active(){for(const a of document.querySelectorAll('nav a')) a.classList.toggle('active',a.hash===(location.hash||'#start'))}
+onhashchange=active;active();
+</script></html>
